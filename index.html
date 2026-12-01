@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NightCut Studio 2.0 — локальный видеоредактор</title>
+<title>NightCut Studio 2.1 — Turbo Export Lab</title>
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
 :root{color-scheme:dark;--bg:#110d19;--panel:#1a1424;--deep:#0e0b15;--raise:#241a31;--stroke:#342440;--text:#f9eefb;--quiet:#c9b6d2;--muted:#9b87a7;--pink:#ff83bd;--hot:#f16caa;--gold:#ffb683;--teal:#6dd7c7;--violet:#b69aff;--blue:#85baff;--shadow:#0006}
@@ -90,6 +90,7 @@ body{user-select:none;min-width:0}input,textarea,[contenteditable]{user-select:t
 }
 /* Studio 2.0 */
 .version{font-size:10px;color:var(--muted);border:1px solid var(--stroke);border-radius:5px;padding:3px 5px}.studio-tools{display:flex;gap:5px;flex-wrap:wrap}.studio-tools button{font-size:11px;padding:6px 8px}.asset-filter{display:grid;grid-template-columns:1fr 80px;gap:5px;margin-top:9px}.asset-filter input,.asset-filter select{width:100%;font-size:11px}.ins-tabs{flex-wrap:wrap}.ins-tabs button{flex:1 0 29%}.marker{position:absolute;top:0;height:100%;width:2px;background:var(--teal);z-index:3;pointer-events:none}.marker:before{content:'◆';position:absolute;color:var(--teal);top:-5px;left:-5px;font-size:12px}.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tool-grid button{white-space:normal;min-height:38px;text-align:left;justify-content:flex-start}.tool-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:14px 0 7px}.preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:10px}.preset-grid button{font-size:11px;padding:7px 5px;white-space:normal}.preset-grid button:hover{background:var(--raise)}.timeline .panel-bar{height:auto;min-height:41px;flex-wrap:wrap;padding-block:5px}.left-bottom{grid-template-columns:1fr}.transport .clock,.transport .total{font-size:10px}.studio .panel-bar select{max-width:120px;font-size:11px}.preview-tools{display:flex;gap:4px;align-items:center}.preview-tools button{font-size:10px;padding:4px}.marker-list{max-height:150px;overflow:auto;display:grid;gap:4px}.marker-list div{display:flex;gap:5px;align-items:center}.marker-list div button:first-child{flex:1;justify-content:flex-start}.studio-tools button[aria-pressed=true],#loop[aria-pressed=true]{color:var(--teal);border-color:var(--teal)}.tool-grid button:hover{background:var(--deep)}#toolsDialog{width:min(610px,calc(100vw - 20px));max-height:90dvh;overflow:auto}.top-actions{flex-wrap:wrap}.top{min-height:58px}.project-name{max-width:230px}@media(max-width:760px){.version{display:none}.asset-filter{grid-template-columns:1fr}.preview-tools select{max-width:75px}.transport .clock,.transport .total{font-size:9px}.tool-grid{grid-template-columns:1fr 1fr}.top-actions{margin-left:0}.studio .panel-bar{padding-inline:7px}} 
+.turbo-lab{margin-top:13px;border:1px solid var(--stroke);border-radius:11px;padding:12px;background:var(--deep)}.turbo-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.turbo-heading strong{color:var(--gold);font-size:14px}.turbo-heading span{font-size:9px;letter-spacing:1px;color:var(--muted)}.turbo-button{background:linear-gradient(110deg,#fbd378,#f68dbb);color:#281826;border:0;flex:1}.turbo-button:hover:not(:disabled){color:#281826;filter:brightness(1.09)}#exportDialog{max-height:calc(100dvh - 24px);overflow:auto;width:min(520px,calc(100vw - 24px))}
 </style>
 </head>
 <body>
@@ -185,6 +186,13 @@ body{user-select:none;min-width:0}input,textarea,[contenteditable]{user-select:t
   <progress id="exportProgress" value="0" max="1" hidden></progress>
   <footer><button id="closeExport">Закрыть</button><button id="quickExport" aria-describedby="quickExportNote">Быстрый экспорт</button><button id="startExport" class="primary">Экспортировать WebM</button></footer>
   <p class="dialog-note" id="quickExportNote">Быстрый экспорт использует выбранные разрешение, FPS и качество.</p>
+  <section class="turbo-lab">
+    <div class="turbo-heading"><strong>⚡ Turbo Export Lab</strong><span>ЭКСПЕРИМЕНТ</span></div>
+    <p class="dialog-note">Кодирование без ожидания реального времени. Приоритет GPU, быстрый профиль кодека и проверка всех кадров.</p>
+    <label class="field">Детализация рендера<select id="turboScale"><option value="1" selected>100% — исходное разрешение экспорта</option><option value="0.5">50% — быстрее, с увеличением до выбранного разрешения</option><option value="0.25">25% — максимальная скорость, меньше деталей</option></select></label>
+    <div class="button-line"><button id="turboPreset">8K · 60 FPS</button><button class="turbo-button" id="turboExport">⚡ Супербыстрый экспорт</button></div>
+    <p class="mini" id="turboInfo">Режим не снижает выходное разрешение или число кадров. Ускорение зависит от устройства.</p>
+  </section>
 </dialog>
 <script>
 'use strict';
@@ -508,7 +516,7 @@ function drawLayer(c, source, clip, w,h, elapsed) {
     blurContext.drawImage(source,sx,sy,sw,sh,(bw-sw*backdrop)/2,(bh-sh*backdrop)/2,sw*backdrop,sh*backdrop);
     target.drawImage(blurSurface,0,0,w,h);
   }
-  target.filter=`brightness(${clip.brightness??100}%) contrast(${clip.contrast??100}%) saturate(${clip.saturation??100}%) hue-rotate(${clip.hue??0}deg) sepia(${clip.sepia??0}%) grayscale(${clip.gray??0}%) blur(${(clip.effect??0)*Math.min(w,h)/720}px)`;
+  target.filter=turboRendering&&turboNeutralColor(clip)?'none':`brightness(${clip.brightness??100}%) contrast(${clip.contrast??100}%) saturate(${clip.saturation??100}%) hue-rotate(${clip.hue??0}deg) sepia(${clip.sepia??0}%) grayscale(${clip.gray??0}%) blur(${(clip.effect??0)*Math.min(w,h)/720}px)`;
   target.translate(x,y);target.rotate((clip.rotation??0)*Math.PI/180);target.scale(clip.flipX?-1:1,clip.flipY?-1:1);
   target.drawImage(source,sx,sy,sw,sh,-sw*scale/2,-sh*scale/2,sw*scale,sh*scale);
   if(clip.vignette){target.filter='none';const r=Math.hypot(sw*scale,sh*scale)/2;const g=target.createRadialGradient(0,0,r*.25,0,0,r);g.addColorStop(0,'#0000');g.addColorStop(1,`rgba(0,0,0,${clip.vignette/100})`);target.fillStyle=g;target.fillRect(-sw*scale/2,-sh*scale/2,sw*scale,sh*scale);}
@@ -1369,6 +1377,31 @@ function checkCancellation() {
   if(cancelExport) throw new Error('Экспорт отменён.');
 }
 function yieldUI() { return new Promise(resolve=>setTimeout(resolve,0)); }
+let turboRendering=false;
+function turboNeutralColor(c){return (c.brightness??100)===100&&(c.contrast??100)===100&&(c.saturation??100)===100&&!(c.hue||c.sepia||c.gray||c.effect);}
+function directTurboSource(time,sourcesAt,w,h){
+  const active=clips.filter(c=>visibleAt(c,time)&&(isVideo(c)||isText(c)));
+  if(active.length!==1||!isVideo(active[0]))return null;
+  const c=active[0],source=sourcesAt.get(c.id);
+  if(!source||source.videoWidth!==w||source.videoHeight!==h||source.readyState<2)return null;
+  if(!turboNeutralColor(c)||c.vignette||c.rotation||c.flipX||c.flipY||c.cropLeft||c.cropRight||c.cropTop||c.cropBottom||c.scale!==100||c.x!==50||c.y!==50||c.opacity!==100||c.videoFadeIn||c.videoFadeOut||(c.animation&&c.animation!=='none'))return null;
+  return source;
+}
+async function* turboConfigs(width,height,framerate,bitrate){
+  const level=Math.max(width,height)>4096?'62':width*height*framerate>588000000?'52':'51';
+  const formats=[['vp09.00.'+level+'.08','V_VP9']];
+  if(Math.max(width,height)<=4096)formats.push(['vp8','V_VP8']);
+  for(const hardwareAcceleration of ['prefer-hardware','no-preference','prefer-software']){
+    for(const [codec,codecId] of formats){
+      checkCancellation();
+      const config={width,height,framerate,bitrate,codec,hardwareAcceleration,latencyMode:'realtime',bitrateMode:'variable'};
+      const result=await VideoEncoder.isConfigSupported(config).catch(()=>null);
+      if(result?.supported)yield {config,codecId};
+    }
+  }
+  // Some devices only support the quality profile. Keep the requested output format.
+  yield* videoConfigs(width,height,framerate,bitrate,true);
+}
 async function* videoConfigs(width,height,framerate,bitrate,fast) {
   const base={width,height,framerate,bitrate,latencyMode:'quality'};
   const level=Math.max(width,height)>4096?'62':width*height*framerate>588000000?'52':'51';
@@ -1518,12 +1551,14 @@ function staticFrameKey(time) {
   }
   return layers.join('|');
 }
-async function encodeVideoFrames(canvas,context,sources,config,frameCount,fast) {
+async function encodeVideoFrames(canvas,context,sources,config,frameCount,fast,turbo=null) {
   const {width,height,framerate:fps}=config, packets=[];
   let encodeError, previousFrame, previousKey;
   let lastProgress=-Infinity;
   const encoder=new VideoEncoder({output:chunk=>packets.push(encodedPacket(chunk,1)),error:error=>{encodeError=error;}});
-  const queueLimit=width*height>9000000?3:8;
+  const queueLimit=turbo?(width*height>9000000?4:12):(width*height>9000000?3:8);
+  const renderCanvas=turbo?.canvas||canvas,renderContext=turbo?.context||context;
+  const began=performance.now();
   try{
     try{encoder.configure(config);}catch(error){throw new VideoEncodingError(error.message);}
     for(let i=0;i<frameCount;i++){
@@ -1532,13 +1567,23 @@ async function encodeVideoFrames(canvas,context,sources,config,frameCount,fast) 
       const time=i/fps;
       const key=fast?staticFrameKey(time):null;
       const reuse=key!==null&&key===previousKey&&previousFrame;
-      if(!reuse){
+      const timestamp=Math.round(i*1e6/fps), next=Math.round((i+1)*1e6/fps), frameOptions={timestamp,duration:next-timestamp};
+      let frame;
+      if(reuse)frame=new VideoFrame(previousFrame,frameOptions);
+      else{
         const sourcesAt=await frameSources(sources,time);
-        try{paint(context,canvas,time,clip=>sourcesAt.get(clip.id));}
-        finally{for(const source of sourcesAt.values()) if(source instanceof ImageBitmap) source.close();}
+        try{
+          const direct=turbo&&renderCanvas===canvas?directTurboSource(time,sourcesAt,width,height):null;
+          if(direct){
+            try{frame=new VideoFrame(direct,frameOptions);if(frame.codedWidth!==width||frame.codedHeight!==height||frame.displayWidth!==width||frame.displayHeight!==height||frame.rotation||frame.flip){frame.close();frame=null;}}catch{frame=null;}
+          }
+          if(!frame){
+            paint(renderContext,renderCanvas,time,clip=>sourcesAt.get(clip.id));
+            if(renderCanvas!==canvas){context.imageSmoothingEnabled=true;context.imageSmoothingQuality='low';context.drawImage(renderCanvas,0,0,width,height);}
+            frame=new VideoFrame(canvas,frameOptions);
+          }
+        }finally{for(const source of sourcesAt.values()) if(source instanceof ImageBitmap) source.close();}
       }
-      const timestamp=Math.round(i*1e6/fps), next=Math.round((i+1)*1e6/fps);
-      const frame=new VideoFrame(reuse?previousFrame:canvas,{timestamp,duration:next-timestamp});
       try{
         encoder.encode(frame,{keyFrame:i%(fps*2)===0});
         if(!reuse){
@@ -1552,7 +1597,8 @@ async function encodeVideoFrames(canvas,context,sources,config,frameCount,fast) 
         }
       }
       if(performance.now()-lastProgress>=90){
-        exportStatus('Кадры '+(i+1)+' / '+frameCount,.15+.80*(i+1)/frameCount);
+        const elapsed=Math.max(.001,(performance.now()-began)/1000),rate=(i+1)/elapsed;
+        exportStatus((turbo?'Turbo · ':'')+'Кадры '+(i+1)+' / '+frameCount+(turbo?' · '+rate.toFixed(1)+' кадр/с · '+(rate/fps).toFixed(2)+'× реального времени':''),.15+.80*(i+1)/frameCount);
         lastProgress=performance.now();await yieldUI();
       }
     }
@@ -1569,9 +1615,12 @@ async function encodeVideoFrames(canvas,context,sources,config,frameCount,fast) 
   }
 }
 async function exportVideo(fast=false) {
+  const turbo=fast==='turbo';
+  const began=performance.now(),renderScale=turbo?Number($('turboScale').value):1;
+  let turboCanvas;
   if(exporting||!duration()) return;
   exporting=true;cancelExport=false;pause();paintTransport();
-  $('exportProgress').hidden=false;$('startExport').disabled=true;$('quickExport').disabled=true;$('closeExport').textContent='Отменить';
+  $('exportProgress').hidden=false;$('startExport').disabled=true;$('quickExport').disabled=true;$('turboExport').disabled=true;$('turboPreset').disabled=true;$('closeExport').textContent='Отменить';
   for(const field of $('exportDialog').querySelectorAll('select')) field.disabled=true;
   let sources,canvas;
   try{
@@ -1580,7 +1629,7 @@ async function exportVideo(fast=false) {
     const bitrate=Math.min(180000000,Math.max(1000000,Math.round(w*h*fps*Number($('quality').value))));
     const frameCount=Math.max(1,Math.ceil(duration()*fps-0.000001)), seconds=frameCount/fps;
     let packets, chosen, lastError, audio;
-    for await(const attempt of videoConfigs(w,h,fps,bitrate,fast)){
+    for await(const attempt of (turbo?turboConfigs(w,h,fps,bitrate):videoConfigs(w,h,fps,bitrate,fast))){
       checkCancellation();
       if(!canvas){
         exportStatus('Подготовка экспорта…',0);
@@ -1591,10 +1640,19 @@ async function exportVideo(fast=false) {
       }
       const context=canvas.getContext('2d',{alpha:false});
       if(!context) throw new Error('Не удалось создать холст для выбранного разрешения.');
+      let turboOptions=null;
+      if(turbo){
+        if(renderScale!==1&&!turboCanvas){turboCanvas=document.createElement('canvas');turboCanvas.width=Math.max(2,Math.round(w*renderScale/2)*2);turboCanvas.height=Math.max(2,Math.round(h*renderScale/2)*2);}
+        const render=turboCanvas||canvas;
+        const rc=render===canvas?context:render.getContext('2d',{alpha:false});
+        if(!rc)throw new Error('Не удалось создать Turbo-холст.');
+        turboOptions={canvas:render,context:rc};
+      }
       const preferred=attempt.config.hardwareAcceleration==='prefer-hardware';
-      exportStatus(preferred?'Пробуем аппаратный кодировщик…':lastError?'Пробуем другой кодировщик с теми же настройками…':'Подготовка кадров…',.15);
+      exportStatus(preferred?'Пробуем кодировщик с приоритетом GPU…':lastError?'Пробуем другой кодировщик с теми же настройками…':'Подготовка кадров…',.15);
       try{
-        packets=await encodeVideoFrames(canvas,context,sources,attempt.config,frameCount,fast);
+        turboRendering=turbo;
+        packets=await encodeVideoFrames(canvas,context,sources,attempt.config,frameCount,fast,turboOptions);
         chosen=attempt;
         break;
       }catch(error){
@@ -1611,17 +1669,21 @@ async function exportVideo(fast=false) {
     exportStatus('Сборка WebM…',.98);await yieldUI();checkCancellation();
     const output=makeWebm(packets,audio.packets,chosen.config,seconds,chosen.codecId,audio.description);
     const url=URL.createObjectURL(output), link=document.createElement('a');
-    link.href=url;link.download=(title.trim().replace(/[<>:"/\\|?*]/g,'_')||'NightCut')+(fast?'-fast':'')+'-'+w+'x'+h+'-'+fps+'fps.webm';
+    link.href=url;link.download=(title.trim().replace(/[<>:"/\\|?*]/g,'_')||'NightCut')+(turbo?'-turbo':fast?'-fast':'')+'-'+w+'x'+h+'-'+fps+'fps.webm';
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
     const note=audio.mutedFiles?.length?' Звук не прочитан или отсутствует: '+audio.mutedFiles.join(', ')+'.':'';
-    exportStatus('Готово · '+w+' × '+h+' · '+fps+' FPS.'+note,1);
-    status(fast?'Быстрый экспорт завершён':'Видео экспортировано в WebM');
+    const elapsed=(performance.now()-began)/1000;
+    const detail=turbo?' Turbo: '+elapsed.toFixed(2)+' с · '+(seconds/Math.max(elapsed,.001)).toFixed(2)+'× реального времени · '+frameCount+' кадров · '+chosen.config.codec+' / '+chosen.config.latencyMode+' · рендер '+Math.round(renderScale*100)+'%.':'';
+    exportStatus('Готово · '+w+' × '+h+' · '+fps+' FPS.'+detail+note,1);
+    status(turbo?'Turbo-экспорт завершён':fast?'Быстрый экспорт завершён':'Видео экспортировано в WebM');
   }catch(error){exportStatus(error.message||'Не удалось экспортировать видео.');}
   finally{
+    turboRendering=false;
+    if(turboCanvas){turboCanvas.width=1;turboCanvas.height=1;}
     if(sources) releaseSources(sources);
     if(canvas){canvas.width=1;canvas.height=1;}
     layerSurface.width=1;layerSurface.height=1;
-    exporting=false;$('startExport').disabled=false;$('quickExport').disabled=false;$('closeExport').textContent='Закрыть';
+    exporting=false;$('startExport').disabled=false;$('quickExport').disabled=false;$('turboExport').disabled=false;$('turboPreset').disabled=false;$('closeExport').textContent='Закрыть';
     for(const field of $('exportDialog').querySelectorAll('select')) field.disabled=false;
   }
 }
@@ -1717,6 +1779,9 @@ $('resolution').onchange=showExportSettings;
 $('fps').onchange=showExportSettings;
 $('startExport').onclick=()=>exportVideo();
 $('quickExport').onclick=()=>exportVideo(true);
+$('turboExport').onclick=()=>exportVideo('turbo');
+$('turboPreset').onclick=()=>{$('resolution').value='4320';$('fps').value='60';showExportSettings();$('turboInfo').textContent='Выбрано 8K UHD, 60 FPS. Формат кадра берётся из проекта.';};
+$('turboScale').onchange=()=>{const v=Number($('turboScale').value);$('turboInfo').textContent=v===1?'Полноразмерный рендер. Качество зависит от кодека и исходников.':'Ускоренный рендер '+Math.round(v*100)+'% с увеличением: выходные размеры и FPS сохраняются, детализация ниже.';};
 $('closeExport').onclick=()=>{
   if(exporting){cancelExport=true;exportStatus('Отмена…');}
   else $('exportDialog').close();
